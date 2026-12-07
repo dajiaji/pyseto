@@ -937,15 +937,15 @@ wheels = [
 
 [[package]]
 name = "pip-licenses"
-version = "5.5.5"
+version = "6.0.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "prettytable" },
     { name = "tomli", marker = "python_full_version < '3.11'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/7d/18/ddd93af610a04f56a51a27095ddfe55238e1ec236f6758730a0d2c0b49f2/pip_licenses-5.5.5.tar.gz", hash = "sha256:60750c006adf7a0910347b726e8ee9fee3bc8d2e7c8307a5c4ec0776c8e2a276", size = 54955, upload-time = "2026-03-28T22:12:56.48Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f0/94/cd11624cf4c43a78b80390cc766a20c395802b24b697d79cc723a030f52c/pip_licenses-6.0.1.tar.gz", hash = "sha256:331a6e09e5e35317aad327c80d095009082e8a5e870a263d8f3e8034ac198237", size = 165335, upload-time = "2026-12-03T23:58:33.478Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/2a/9a/6acfdb8d463eac7cdae7534d35d72237eca63f5fbafe797289d8a5fae447/pip_licenses-5.5.5-py3-none-any.whl", hash = "sha256:f4c4c6d9e6a03612cf59f29f19dc8ab54904d82e055b8e191498f2279a224e14", size = 23247, upload-time = "2026-03-28T22:12:54.89Z" },
+    { url = "https://files.pythonhosted.org/packages/0d/14/6c9df925c27308486710bea5244cf3dbbbe63a5bf7724e1c86bf91a69f9f/pip_licenses-6.0.1-py3-none-any.whl", hash = "sha256:d769b03706f935f6c7ef69ceb0d5abade77df37f6c85b198827aeb58a0e69fac", size = 106901, upload-time = "2026-12-03T23:58:32.201Z" },
 ]
 
 [[package]]
