@@ -1,6 +1,9 @@
 from typing import Any
 
-from .utils import base64url_decode
+from .utils import base64url_decode, base64url_decode_strict
+
+# The versions whose specifications mandate strict token parsing.
+_STRICT_VERSIONS = ("v5", "v6")
 
 
 class Token:
@@ -29,6 +32,17 @@ class Token:
             raise ValueError("token is invalid.")
         if not t[2]:
             raise ValueError("Empty payload.")
+        if t[0] in _STRICT_VERSIONS:
+            # v5 and v6 require that a footer component, if present, is not
+            # empty and that both components are canonical unpadded Base64url.
+            if len(t) == 4 and not t[3]:
+                raise ValueError("Empty footer.")
+            try:
+                p = base64url_decode_strict(t[2])
+                f = base64url_decode_strict(t[3]) if len(t) == 4 else b""
+            except ValueError as err:
+                raise ValueError("token is invalid.") from err
+            return cls(t[0], t[1], p, f)
         p = base64url_decode(t[2])
         f = base64url_decode(t[3]) if len(t) == 4 else b""
         return cls(t[0], t[1], p, f)
@@ -36,7 +50,8 @@ class Token:
     @property
     def version(self) -> str:
         """
-        The version of the token. It will be ``"v1"``, ``"v2"``, ``"v3"`` or ``"v4"``.
+        The version of the token. It will be ``"v1"``, ``"v2"``, ``"v3"``,
+        ``"v4"``, ``"v5"`` or ``"v6"``.
         """
         return self._version
 

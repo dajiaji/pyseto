@@ -1,5 +1,6 @@
 from typing import Any
 
+from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PrivateKey,
@@ -10,11 +11,14 @@ from cryptography.hazmat.primitives.serialization import (
     load_pem_public_key,
 )
 
+from .exceptions import NotSupportedError
 from .key_interface import KeyInterface
 from .versions.v1 import V1Local, V1Public
 from .versions.v2 import V2Local, V2Public
 from .versions.v3 import V3Local, V3Public
 from .versions.v4 import V4Local, V4Public
+from .versions.v5 import V5Local, V5Public
+from .versions.v6 import V6Local, V6Public
 
 
 class Key:
@@ -41,14 +45,19 @@ class Key:
 
         Args:
             version(int): The version of the key. It will be ``1``,
-                ``2``, ``3`` or ``4``.
+                ``2``, ``3``, ``4``, ``5`` or ``6``.
             purpose (str): The purpose of the key. It will be ``public`` or
                 ``local``.
-            key (Union[bytes, str]): A key itself or keying material.
+            key (Union[bytes, str]): A key itself or keying material. If the
+                purpose is ``public``, it must be a PEM formatted key. If the
+                purpose is ``local`` and the version is ``5`` or ``6``, it
+                must be exactly 32 bytes long.
         Returns:
             KeyInterface: A PASETO key object.
         Raise:
             ValueError: Invalid arguments.
+            NotSupportedError: The key is for ``v5.public`` or ``v6.public``
+                and ML-DSA is not supported by the cryptography backend.
         """
         bkey = key if isinstance(key, bytes) else key.encode("utf-8")
         if purpose == "local":
@@ -56,14 +65,21 @@ class Key:
 
         elif purpose == "public":
             k: Any = None
-            if bkey.startswith(b"-----BEGIN EC PRIVATE") or bkey.startswith(b"-----BEGIN PRIVATE"):
-                k = load_pem_private_key(bkey, password=None)
-            elif bkey.startswith(b"-----BEGIN PUBLIC"):
-                k = load_pem_public_key(bkey)
-            elif bkey.startswith(b"-----BEGIN RSA PRIVATE"):
-                k = load_pem_private_key(bkey, password=None)
-            else:
-                raise ValueError("Invalid or unsupported PEM format.")
+            try:
+                if bkey.startswith(b"-----BEGIN EC PRIVATE") or bkey.startswith(b"-----BEGIN PRIVATE"):
+                    k = load_pem_private_key(bkey, password=None)
+                elif bkey.startswith(b"-----BEGIN PUBLIC"):
+                    k = load_pem_public_key(bkey)
+                elif bkey.startswith(b"-----BEGIN RSA PRIVATE"):
+                    k = load_pem_private_key(bkey, password=None)
+                else:
+                    raise ValueError("Invalid or unsupported PEM format.")
+            except UnsupportedAlgorithm as err:
+                # The backend cannot load the key. For the post-quantum versions,
+                # that is how a backend without ML-DSA shows up.
+                if version in (5, 6):
+                    raise NotSupportedError("ML-DSA is not supported by the cryptography backend.") from err
+                raise
             return cls._create_public_key(version, k)
 
         raise ValueError(f"Invalid purpose: {purpose}.")
@@ -86,8 +102,11 @@ class Key:
                 `wrapping_key` is specified, `password` should not be specified.
             password (Union[bytes, str]): A password for key wrapping. If the
                 `password` is specified, `wrapping_key` should not be specified.
-            unsealing_key (Union[bytes, str]): A PEM formatted asymmetric secret
-                key for unsealing a sealed (`seal` type) PASERK.
+            unsealing_key (Union[bytes, str]): An asymmetric secret key for
+                unsealing a sealed (`seal` type) PASERK. It is a PEM formatted
+                key for `k1` to `k4`, a PEM formatted ML-KEM-1024 key or its
+                raw 64-byte seed for `k5`, and a raw 32-byte X-Wing
+                decapsulation key for `k6`.
         Returns:
             KeyInterface: A PASETO key object.
         Raise:
@@ -95,6 +114,8 @@ class Key:
         """
 
         frags = paserk.split(".")
+        if len(frags) < 2:
+            raise ValueError("Invalid PASERK format.")
         if frags[1] not in cls._PASERK_TYPE_SUPPORTED:
             raise ValueError(f"Invalid PASERK key type: {frags[1]}.")
         bwk = wrapping_key if isinstance(wrapping_key, bytes) else wrapping_key.encode("utf-8")
@@ -125,6 +146,18 @@ class Key:
                 if frags[1].startswith("local") or frags[1] == "seal"
                 else V4Public.from_paserk(paserk, bwk, bpw)
             )
+        if frags[0] == "k5":
+            return (
+                V5Local.from_paserk(paserk, bwk, bpw, bsk)
+                if frags[1].startswith("local") or frags[1] == "seal"
+                else V5Public.from_paserk(paserk, bwk, bpw, bsk)
+            )
+        if frags[0] == "k6":
+            return (
+                V6Local.from_paserk(paserk, bwk, bpw, bsk)
+                if frags[1].startswith("local") or frags[1] == "seal"
+                else V6Public.from_paserk(paserk, bwk, bpw, bsk)
+            )
         raise ValueError(f"Invalid PASERK version: {frags[0]}.")
 
     # @classmethod
@@ -148,12 +181,19 @@ class Key:
         key). This is intended to be used to generate keys for PASETO from JWK
         and other sources.
 
+        For ``v5.public`` (ML-DSA-87) and ``v6.public`` (ML-DSA-44), which have
+        no coordinates, ``x`` is the raw public key and ``d`` is the 32-byte
+        seed of the secret key. They correspond to the ``pub`` and ``priv``
+        parameters of an ``AKP`` JWK.
+
         Args:
             version(int): The version of the key. It will be ``1``,
-                ``2``, ``3`` or ``4``.
-            x (bytes): The x coordinate of the key.
+                ``2``, ``3``, ``4``, ``5`` or ``6``.
+            x (bytes): The x coordinate of the key. For ``v5.public`` and
+                ``v6.public``, the raw public key.
             y (bytes): The y coordinate of the key.
-            d (bytes): The private key component of the key.
+            d (bytes): The private key component of the key. For ``v5.public``
+                and ``v6.public``, the 32-byte seed.
         Returns:
             KeyInterface: A PASETO key object.
         Raise:
@@ -219,6 +259,25 @@ class Key:
                 return V4Public(k)
             raise ValueError("x or d should be set for v4.public.")
 
+        if version == 5 or version == 6:
+            pqc: type[V5Public] | type[V6Public] = V5Public if version == 5 else V6Public
+            if y:
+                raise ValueError(f"y should not be set for v{version}.public.")
+            if d:
+                try:
+                    sk = pqc.from_seed_bytes(d)
+                except ValueError as err:
+                    raise ValueError("Failed to load key.") from err
+                if x and x != sk._public_bytes:
+                    raise ValueError("x is not the public key of d.")
+                return sk
+            if x:
+                try:
+                    return pqc.from_public_bytes(x)
+                except ValueError as err:
+                    raise ValueError("Failed to load key.") from err
+            raise ValueError(f"x or d should be set for v{version}.public.")
+
         raise ValueError(f"Invalid version: {version}.")
 
     @staticmethod
@@ -231,6 +290,10 @@ class Key:
             return V3Public(key)
         if version == 4:
             return V4Public(key)
+        if version == 5:
+            return V5Public(key)
+        if version == 6:
+            return V6Public(key)
         raise ValueError(f"Invalid version: {version}.")
 
     @staticmethod
@@ -243,4 +306,8 @@ class Key:
             return V3Local(key)
         if version == 4:
             return V4Local(key)
+        if version == 5:
+            return V5Local(key)
+        if version == 6:
+            return V6Local(key)
         raise ValueError(f"Invalid version: {version}.")

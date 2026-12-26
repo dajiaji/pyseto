@@ -26,6 +26,170 @@ This page shows various examples to use PySETO.
 .. contents::
    :local:
 
+v6.public
+---------
+
+Asymmetric Authentication (Public-Key Signatures) with ML-DSA-44 (FIPS 204), which is a post-quantum signature scheme.
+
+.. note::
+
+    ``v5.public`` and ``v6.public`` (including the PASERK types for their keys) need ML-DSA, and the PASERK
+    ``seal`` type of ``k5`` and ``k6`` needs ML-KEM. `pyca/cryptography`_ provides them when it is built against
+    OpenSSL 3.5 or later (as the wheels on PyPI are), AWS-LC or BoringSSL. Otherwise, those operations raise
+    ``NotSupportedError``. ``v5.local`` and ``v6.local`` work with any backend.
+
+You can create an ML-DSA-44 key pair by using `pyca/cryptography`_ as follows:
+
+.. code-block:: python
+
+    from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA44PrivateKey
+    from cryptography.hazmat.primitives.serialization import (
+        Encoding,
+        NoEncryption,
+        PrivateFormat,
+        PublicFormat,
+    )
+
+    sk = MLDSA44PrivateKey.generate()
+    private_key_pem = sk.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption())
+    public_key_pem = sk.public_key().public_bytes(
+        Encoding.PEM, PublicFormat.SubjectPublicKeyInfo
+    )
+
+Use the key pair to generate and consume ``v6.public`` PASETO tokens as follows:
+
+.. code-block:: python
+
+    import pyseto
+    from pyseto import Key
+
+    private_key = Key.new(version=6, purpose="public", key=private_key_pem)
+    token = pyseto.encode(
+        private_key,
+        payload=b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}',
+        footer=b"This is a footer",  # Optional
+        implicit_assertion=b"xyz",  # Optional
+    )
+
+    public_key = Key.new(version=6, purpose="public", key=public_key_pem)
+    decoded = pyseto.decode(public_key, token, implicit_assertion=b"xyz")
+
+    assert (
+        decoded.payload
+        == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
+    )
+    assert decoded.footer == b"This is a footer"
+    assert decoded.version == "v6"
+    assert decoded.purpose == "public"
+
+A key can also be created from a raw ML-DSA-44 public key (1,312 bytes) or a 32-byte ML-DSA-44 seed:
+
+.. code-block:: python
+
+    private_key = Key.from_asymmetric_key_params(6, d=sk.private_bytes_raw())
+    public_key = Key.from_asymmetric_key_params(6, x=sk.public_key().public_bytes_raw())
+
+Note that a ``v6.public`` token is far larger than a ``v4.public`` token because an ML-DSA-44 signature is
+2,420 bytes long. In addition, ``v5`` and ``v6`` tokens are parsed strictly: for example, a token with an
+empty footer or ``=`` padding is rejected.
+
+v6.local
+--------
+
+Authenticated Encryption with XChaCha20 + BLAKE2b-MAC (Encrypt-then-MAC). The algorithms are the same as
+those of ``v4.local``, but the key MUST be exactly 32 bytes long.
+
+.. code-block:: python
+
+    from secrets import token_bytes
+
+    import pyseto
+    from pyseto import Key
+
+    key = Key.new(version=6, purpose="local", key=token_bytes(32))
+    token = pyseto.encode(
+        key,
+        payload=b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}',
+        footer=b"This is a footer",  # Optional
+        implicit_assertion=b"xyz",  # Optional
+    )
+
+    decoded = pyseto.decode(key, token, implicit_assertion=b"xyz")
+
+    assert (
+        decoded.payload
+        == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
+    )
+    assert decoded.footer == b"This is a footer"
+    assert decoded.version == "v6"
+    assert decoded.purpose == "local"
+
+v5.public
+---------
+
+Asymmetric Authentication (Public-Key Signatures) with ML-DSA-87 (FIPS 204), which is a post-quantum
+signature scheme. An ML-DSA-87 signature is 4,627 bytes long.
+
+You can create an ML-DSA-87 key pair by using ``MLDSA87PrivateKey`` of `pyca/cryptography`_ in the same way
+as ``v6.public``.
+
+Use the key pair to generate and consume ``v5.public`` PASETO tokens as follows:
+
+.. code-block:: python
+
+    import pyseto
+    from pyseto import Key
+
+    private_key = Key.new(version=5, purpose="public", key=private_key_pem)
+    token = pyseto.encode(
+        private_key,
+        payload=b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}',
+        footer=b"This is a footer",  # Optional
+        implicit_assertion=b"xyz",  # Optional
+    )
+
+    public_key = Key.new(version=5, purpose="public", key=public_key_pem)
+    decoded = pyseto.decode(public_key, token, implicit_assertion=b"xyz")
+
+    assert (
+        decoded.payload
+        == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
+    )
+    assert decoded.footer == b"This is a footer"
+    assert decoded.version == "v5"
+    assert decoded.purpose == "public"
+
+v5.local
+--------
+
+Symmetric Authenticated Encryption with AES-256-CTR + HMAC-SHA384 (Encrypt-then-MAC). The algorithms are the
+same as those of ``v3.local``, but the key MUST be exactly 32 bytes long.
+
+.. code-block:: python
+
+    from secrets import token_bytes
+
+    import pyseto
+    from pyseto import Key
+
+    key = Key.new(version=5, purpose="local", key=token_bytes(32))
+    token = pyseto.encode(
+        key,
+        payload=b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}',
+        footer=b"This is a footer",  # Optional
+        implicit_assertion=b"xyz",  # Optional
+    )
+
+    decoded = pyseto.decode(key, token, implicit_assertion=b"xyz")
+
+    assert (
+        decoded.payload
+        == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
+    )
+    assert decoded.footer == b"This is a footer"
+    assert decoded.version == "v5"
+    assert decoded.purpose == "local"
+
 v4.public
 ---------
 
@@ -377,3 +541,5 @@ Note that `pyseto.encode()` and `pyseto.decode()` are aliases to the `encode()` 
     assert decoded.payload["data"] == "this is a signed message"
     assert decoded.payload["iat"] == "2021-11-11T00:00:00+00:00"
     assert decoded.payload["exp"] == "2021-11-11T01:00:00+00:00"
+
+.. _`pyca/cryptography`: https://cryptography.io/

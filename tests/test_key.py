@@ -1,6 +1,7 @@
 from secrets import token_bytes
 
 import pytest
+from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicNumbers
@@ -25,6 +26,8 @@ class TestKey:
             (2, "local", token_bytes(32)),
             (3, "local", token_bytes(32)),
             (4, "local", token_bytes(32)),
+            (5, "local", token_bytes(32)),
+            (6, "local", token_bytes(32)),
         ],
     )
     def test_key_new_local(self, version, purpose, key):
@@ -225,6 +228,30 @@ class TestKey:
             pytest.fail("Key.new should fail.")
         assert msg in str(err.value)
 
+    @pytest.mark.parametrize("version", [5, 6])
+    @pytest.mark.parametrize("key", ["keys/private_key_ed25519.pem", "keys/public_key_ed25519.pem"])
+    def test_key_new_v5_v6_public_without_backend_support(self, version, key, monkeypatch):
+        # A backend without ML-DSA cannot load an ML-DSA key, which
+        # pyca/cryptography reports as UnsupportedAlgorithm.
+        def _unsupported(*_args, **_kwargs):
+            raise UnsupportedAlgorithm("Not supported by this backend.")
+
+        monkeypatch.setattr("pyseto.key.load_pem_private_key", _unsupported)
+        monkeypatch.setattr("pyseto.key.load_pem_public_key", _unsupported)
+        with pytest.raises(NotSupportedError) as err:
+            Key.new(version, "public", load_key(key))
+        assert "ML-DSA is not supported by the cryptography backend." in str(err.value)
+
+    @pytest.mark.parametrize("version", [1, 2, 3, 4])
+    def test_key_new_v1_to_v4_public_with_unsupported_key(self, version, monkeypatch):
+        # The conversion above is limited to v5 and v6.
+        def _unsupported(*_args, **_kwargs):
+            raise UnsupportedAlgorithm("Not supported by this backend.")
+
+        monkeypatch.setattr("pyseto.key.load_pem_private_key", _unsupported)
+        with pytest.raises(UnsupportedAlgorithm):
+            Key.new(version, "public", load_key("keys/private_key_ed25519.pem"))
+
     @pytest.mark.parametrize(
         "version, key",
         [
@@ -288,6 +315,10 @@ class TestKey:
             ("v1.local.AAAAAAAAAAAAAAAA", "Invalid PASERK version: v1."),
             ("*.local.AAAAAAAAAAAAAAAA", "Invalid PASERK version: *."),
             ("k1.xxx.AAAAAAAAAAAAAAAA", "Invalid PASERK key type: xxx."),
+            ("k5.xxx.AAAAAAAAAAAAAAAA", "Invalid PASERK key type: xxx."),
+            ("k7.local.AAAAAAAAAAAAAAAA", "Invalid PASERK version: k7."),
+            ("", "Invalid PASERK format."),
+            ("k5", "Invalid PASERK format."),
         ],
     )
     def test_key_from_paserk_with_invalid_args(self, paserk, msg):
@@ -354,6 +385,8 @@ class TestKey:
             (1, 50_000_000),
             (3, 1_000_001),
             (3, 50_000_000),
+            (5, 1_000_001),
+            (5, 50_000_000),
         ],
     )
     def test_key_from_paserk_for_local_pw_rejects_excessive_pbkdf2(self, version, iterations, monkeypatch):
@@ -379,6 +412,7 @@ class TestKey:
         [
             2,
             4,
+            6,
         ],
     )
     @pytest.mark.parametrize(
@@ -415,6 +449,7 @@ class TestKey:
         [
             2,
             4,
+            6,
         ],
     )
     def test_key_from_paserk_for_local_pw_rejects_undersized_argon2_memory(self, version):
@@ -441,13 +476,17 @@ class TestKey:
             # NIST (PBKDF2) over-budget iteration count.
             (1, {"iteration": _MAX_PBKDF2 + 1}, "PBKDF2 iteration count"),
             (3, {"iteration": _MAX_PBKDF2 + 1}, "PBKDF2 iteration count"),
+            (5, {"iteration": _MAX_PBKDF2 + 1}, "PBKDF2 iteration count"),
             # Sodium (Argon2) over-budget parameters.
             (2, {"time_cost": 5}, "Argon2 time cost"),
             (4, {"time_cost": 5}, "Argon2 time cost"),
+            (6, {"time_cost": 5}, "Argon2 time cost"),
             (2, {"parallelism": 5}, "Argon2 parallelism"),
             (4, {"parallelism": 5}, "Argon2 parallelism"),
+            (6, {"parallelism": 5}, "Argon2 parallelism"),
             (2, {"memory_cost": 512 * 1024}, "Argon2 memory cost"),
             (4, {"memory_cost": 512 * 1024}, "Argon2 memory cost"),
+            (6, {"memory_cost": 512 * 1024}, "Argon2 memory cost"),
         ],
     )
     def test_key_to_paserk_local_pw_rejects_over_budget_params(self, version, kwargs, msg):
