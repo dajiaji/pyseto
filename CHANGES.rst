@@ -4,6 +4,15 @@ Changes
 Unreleased
 ----------
 
+- Add support for the post-quantum PASETO versions ``v5`` (``v5.local``, and ``v5.public`` with ML-DSA-87) and ``v6`` (``v6.local``, and ``v6.public`` with ML-DSA-44).
+- Add support for all of the PASERK types for ``k5`` and ``k6``, including ``seal`` with ML-KEM-1024 (``k5``) and X-Wing (``k6``).
+- Add ``pyseto.xwing``, an X-Wing implementation built on ML-KEM-768 and X25519 of pyca/cryptography.
+- Add support for ``v5.public`` and ``v6.public`` to ``Key.from_asymmetric_key_params``.
+- Parse ``v5``/``v6`` tokens and ``k5``/``k6`` PASERKs strictly, as their specifications require.
+- Reject a malformed PASERK without a type in ``Key.from_paserk`` with ``ValueError`` instead of ``IndexError``.
+- Raise the lower bound of cryptography to ``48.0.0``, the first release whose wheels provide ML-DSA and ML-KEM.
+- Add the official test vectors for ``v5``, ``v6``, ``k5`` and ``k6``, and the X-Wing test vectors.
+
 Version 1.10.0
 --------------
 

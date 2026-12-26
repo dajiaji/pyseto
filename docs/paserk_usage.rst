@@ -187,8 +187,8 @@ In case of ``secret-pw``:
 Asymmetric Encryption
 ---------------------
 
-PySETO supports asymmetric encryption (key sealing) for all versions (`v1`, `v2`, `v3` and `v4`).
-A local key can be sealed with a PEM formatted asymmetric public key (RSA-4096 with public exponent 65537 for `v1`,
+PySETO supports asymmetric encryption (key sealing) for all versions (`v1`, `v2`, `v3`, `v4`, `v5` and `v6`).
+For `v1` to `v4`, a local key can be sealed with a PEM formatted asymmetric public key (RSA-4096 with public exponent 65537 for `v1`,
 X25519 for `v2`/`v4` and P-384 for `v3`) and unsealed with the corresponding secret key.
 
 .. code-block:: python
@@ -214,4 +214,64 @@ X25519 for `v2`/`v4` and P-384 for `v3`) and unsealed with the corresponding sec
         == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
     )
 
+A ``v6.local`` key is sealed with `X-Wing`_ (ML-KEM-768 + X25519), a post-quantum/traditional hybrid KEM.
+``sealing_key`` is a raw 1,216-byte X-Wing public key and ``unsealing_key`` is the corresponding raw 32-byte
+secret key. You can generate them with ``pyseto.xwing.generate_key_pair()``:
+
+.. code-block:: python
+
+    from secrets import token_bytes
+
+    import pyseto
+    from pyseto import Key, xwing
+
+    unsealing_key, sealing_key = xwing.generate_key_pair()
+
+    raw_key = Key.new(version=6, purpose="local", key=token_bytes(32))
+    token = pyseto.encode(
+        raw_key,
+        b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}',
+    )
+
+    sealed_key = raw_key.to_paserk(sealing_key=sealing_key)
+    unsealed_key = Key.from_paserk(sealed_key, unsealing_key=unsealing_key)
+    decoded = pyseto.decode(unsealed_key, token)
+
+    assert (
+        decoded.payload
+        == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
+    )
+
+A ``v5.local`` key is sealed with ML-KEM-1024 (FIPS 203). ``sealing_key`` is an ML-KEM-1024 public key (the raw
+1,568-byte key or a PEM formatted one) and ``unsealing_key`` is the corresponding secret key (the raw 64-byte
+seed or a PEM formatted one):
+
+.. code-block:: python
+
+    from secrets import token_bytes
+
+    import pyseto
+    from cryptography.hazmat.primitives.asymmetric.mlkem import MLKEM1024PrivateKey
+    from pyseto import Key
+
+    sk = MLKEM1024PrivateKey.generate()
+    unsealing_key = sk.private_bytes_raw()
+    sealing_key = sk.public_key().public_bytes_raw()
+
+    raw_key = Key.new(version=5, purpose="local", key=token_bytes(32))
+    token = pyseto.encode(
+        raw_key,
+        b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}',
+    )
+
+    sealed_key = raw_key.to_paserk(sealing_key=sealing_key)
+    unsealed_key = Key.from_paserk(sealed_key, unsealing_key=unsealing_key)
+    decoded = pyseto.decode(unsealed_key, token)
+
+    assert (
+        decoded.payload
+        == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
+    )
+
 .. _`PASERK (Platform-Agnostic Serialized Keys)`: https://github.com/paseto-standard/paserk
+.. _`X-Wing`: https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/

@@ -4,6 +4,16 @@ Welcome to PySETO
 PySETO is a `PASETO (Platform-Agnostic SEcurity TOkens)`_ implementation written
 in Python which supports all of the versions and purposes below:
 
+- `Version 6: Sodium Post-Quantum`_
+    - ✅ Local: Symmetric Authenticated Encryption
+        - XChaCha20 + BLAKE2b-MAC (Encrypt-then-MAC).
+    - ✅ Public: Asymmetric Authentication (Public-Key Signatures)
+        - ML-DSA-44 (FIPS 204).
+- `Version 5: NIST Post-Quantum`_
+    - ✅ Local: Symmetric Authenticated Encryption
+        - AES-256-CTR + HMAC-SHA384 (Encrypt-then-MAC).
+    - ✅ Public: Asymmetric Authentication (Public-Key Signatures)
+        - ML-DSA-87 (FIPS 204).
 - `Version 4: Sodium Modern`_
     - ✅ Local: Symmetric Authenticated Encryption
         - XChaCha20 + BLAKE2b-MAC (Encrypt-then-MAC).
@@ -93,5 +103,7 @@ Index
 .. _`Version 2: Sodium Original`: https://github.com/paseto-standard/paseto-spec/blob/master/docs/01-Protocol-Versions/Version2.md
 .. _`Version 3: NIST Modern`: https://github.com/paseto-standard/paseto-spec/blob/master/docs/01-Protocol-Versions/Version3.md
 .. _`Version 4: Sodium Modern`: https://github.com/paseto-standard/paseto-spec/blob/master/docs/01-Protocol-Versions/Version4.md
+.. _`Version 5: NIST Post-Quantum`: https://github.com/paseto-standard/paseto-spec/blob/master/docs/01-Protocol-Versions/Version5.md
+.. _`Version 6: Sodium Post-Quantum`: https://github.com/paseto-standard/paseto-spec/blob/master/docs/01-Protocol-Versions/Version6.md
 .. _`RFC 6979 deterministic k-values`: https://datatracker.ietf.org/doc/html/rfc6979
 .. _`PASERK (Platform-Agnostic Serialized Keys)`: https://github.com/paseto-standard/paserk.

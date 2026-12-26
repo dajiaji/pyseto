@@ -1,4 +1,7 @@
 import base64
+import re
+
+_BASE64URL_CHARS = re.compile(r"[A-Za-z0-9_-]*")
 
 
 def i2osp(x: int, x_len: int) -> bytes:
@@ -36,8 +39,84 @@ def base64url_decode(v: str) -> bytes:
     return base64.urlsafe_b64decode(bv)
 
 
+def base64url_decode_strict(v: str) -> bytes:
+    """
+    Decodes an unpadded Base64url string, accepting only its canonical encoding.
+
+    Unlike :func:`base64url_decode`, this rejects ``=`` padding, characters
+    outside the Base64url alphabet (which the standard library silently
+    discards) and non-zero trailing bits, as the PASETO specification requires.
+    Without those checks a token or a PASERK has more than one textual form.
+    """
+    if not _BASE64URL_CHARS.fullmatch(v) or len(v) % 4 == 1:
+        raise ValueError("Invalid Base64url encoding.")
+    decoded = base64.urlsafe_b64decode(v + "=" * (-len(v) % 4))
+    if base64url_encode(decoded).decode("ascii") != v:
+        raise ValueError("Invalid Base64url encoding.")
+    return decoded
+
+
 def base64url_encode(input: bytes) -> bytes:
     return base64.urlsafe_b64encode(input).replace(b"=", b"")
+
+
+def parse_paserk(
+    paserk: str,
+    version: int,
+    wrapping_key: bytes = b"",
+    password: bytes = b"",
+    unsealing_key: bytes = b"",
+) -> tuple[str, str, str]:
+    """
+    Splits a PASERK of the given version into its type, header and data.
+
+    This is the strict parser for the versions (v5 and later) whose PASERK
+    payloads have a fixed layout. It checks that the PASERK has exactly the
+    components its type calls for and that the caller supplied the secret the
+    type needs to be unwrapped, and no other one.
+    """
+    frags = paserk.split(".")
+    if frags[0] != f"k{version}":
+        raise ValueError(f"Invalid PASERK version: {frags[0]}.")
+    if len(frags) < 3:
+        raise ValueError("Invalid PASERK format.")
+
+    ptype = frags[1]
+    required = ""
+    if ptype in ("local-wrap", "secret-wrap"):
+        if len(frags) != 4:
+            raise ValueError("Invalid PASERK format.")
+        if frags[2] != "pie":
+            raise ValueError(f"Unknown wrapping algorithm: {frags[2]}.")
+        required = "wrapping_key"
+    else:
+        if len(frags) != 3:
+            raise ValueError("Invalid PASERK format.")
+        if ptype in ("local-pw", "secret-pw"):
+            required = "password"
+        elif ptype == "seal":
+            required = "unsealing_key"
+
+    secrets = {"wrapping_key": wrapping_key, "password": password, "unsealing_key": unsealing_key}
+    for name, value in secrets.items():
+        if name == required and not value:
+            raise ValueError(f"{ptype} needs {name}.")
+        if name != required and value:
+            raise ValueError(f"{name} cannot be used for {ptype}.")
+    return ptype, ".".join(frags[:-1]) + ".", frags[-1]
+
+
+def decode_paserk_data(data: str, size: int) -> bytes:
+    """
+    Decodes the data part of a PASERK whose decoded length is fixed.
+    """
+    try:
+        decoded = base64url_decode_strict(data)
+    except ValueError as err:
+        raise ValueError("Invalid PASERK format.") from err
+    if len(decoded) != size:
+        raise ValueError("Invalid PASERK format.")
+    return decoded
 
 
 def _le64(n: int) -> bytes:

@@ -26,7 +26,7 @@ def encode(
         payload (Union[bytes, str, dict]): A message to be encrypted or signed.
         footer (Union[bytes, str, dict]): A footer.
         implicit_assertion (Union[bytes, str]): An implicit assertion. It is
-            only used in ``v3`` or ``v4``.
+            only used in ``v3``, ``v4``, ``v5`` or ``v6``.
         nonce (bytes): A nonce. If omitted(it's recommended), a nonce will be
             generated with ``secrets.token_bytes()`` internally. If you don't
             want ot use ``secrets.token_bytes()``, you can specify it via this
@@ -62,7 +62,7 @@ def decode(
         keys (KeyInterface): A key for decryption or verifying the signature in the token.
         token (Union[bytes, str]): A PASETO token to be decrypted or verified.
         implicit_assertion (Union[bytes, str]): An implicit assertion. It is
-            only used in ``v3`` or ``v4``.
+            only used in ``v3``, ``v4``, ``v5`` or ``v6``.
         deserializer (Optional[Any]): A deserializer which is used when you want to
             deserialize a ``payload`` attribute in the response object. It must have a
             ``loads()`` function to deserialize the payload. Typically, you can use

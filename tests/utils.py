@@ -2,7 +2,18 @@ import json
 import os
 from typing import Any
 
+import pytest
+from cryptography.hazmat.backends.openssl.backend import backend
+
 from pyseto.utils import base64url_decode
+
+# ML-DSA and ML-KEM are only available when pyca/cryptography is built against
+# OpenSSL 3.5 or later, AWS-LC or BoringSSL. The tests which need them are
+# skipped elsewhere.
+MLDSA_SUPPORTED = backend.mldsa_supported()
+MLKEM_SUPPORTED = backend.mlkem_supported()
+requires_mldsa = pytest.mark.skipif(not MLDSA_SUPPORTED, reason="ML-DSA is not supported by the cryptography backend.")
+requires_mlkem = pytest.mark.skipif(not MLKEM_SUPPORTED, reason="ML-KEM is not supported by the cryptography backend.")
 
 
 def get_path(name: str) -> str:

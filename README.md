@@ -10,8 +10,10 @@
 PySETO is a [PASETO (Platform-Agnostic SEcurity TOkens)](https://paseto.io/)/[PASERK (Platform-Agnostic Serialized Keys)](https://github.com/paseto-standard/paserk) implementation written in Python
 which supports all of the versions ([v1](https://github.com/paseto-standard/paseto-spec/blob/master/docs/01-Protocol-Versions/Version1.md),
 [v2](https://github.com/paseto-standard/paseto-spec/blob/master/docs/01-Protocol-Versions/Version2.md),
-[v3](https://github.com/paseto-standard/paseto-spec/blob/master/docs/01-Protocol-Versions/Version3.md) and
-[v4](https://github.com/paseto-standard/paseto-spec/blob/master/docs/01-Protocol-Versions/Version4.md)) and purposes (`public` and `local`)
+[v3](https://github.com/paseto-standard/paseto-spec/blob/master/docs/01-Protocol-Versions/Version3.md),
+[v4](https://github.com/paseto-standard/paseto-spec/blob/master/docs/01-Protocol-Versions/Version4.md) and the post-quantum
+[v5](https://github.com/paseto-standard/paseto-spec/blob/master/docs/01-Protocol-Versions/Version5.md) and
+[v6](https://github.com/paseto-standard/paseto-spec/blob/master/docs/01-Protocol-Versions/Version6.md)) and purposes (`public` and `local`)
 and has passed all of [the official tests](https://github.com/paseto-standard/test-vectors).
 
 You can install PySETO with pip:
@@ -61,6 +63,7 @@ See following contents or [Documentation](https://pyseto.readthedocs.io/en/stabl
 - [PASETO Usage](#paseto-usage)
     - [Basic usage: v4.public](#basic-usage-v4public)
     - [Basic usage: v4.local](#basic-usage-v4local)
+    - [Post-quantum tokens: v5 and v6](#post-quantum-tokens-v5-and-v6)
     - [Using serializer/deserializer for payload and footer](#using-serializerdeserializer-for-payload-and-footer)
     - [Using Paseto class for handling registered claims](#using-paseto-class-for-handling-registered-claims)
 - [PASERK Usage](#paserk-usage)
@@ -87,10 +90,15 @@ $ pip install pyseto
 PySETO supports all of PASETO versions and purposes below:
 
 
-|          |  v4  |  v3  |  v2  |  v1  |
-| ---------| ---- | ---- | ---- | ---- |
-| `local`  |  ✅  |  ✅  |  ✅  |  ✅  |
-| `public` |  ✅  |  ✅  |  ✅  |  ✅  |
+|          |  v6  |  v5  |  v4  |  v3  |  v2  |  v1  |
+| ---------| ---- | ---- | ---- | ---- | ---- | ---- |
+| `local`  |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |
+| `public` |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |
+
+`v5` and `v6` are the post-quantum versions. `v5.public` and `v6.public` (including the PASERK types for their keys)
+need ML-DSA, and the PASERK `seal` type of `k5` and `k6` needs ML-KEM. [pyca/cryptography](https://cryptography.io/)
+provides them when it is built against OpenSSL 3.5 or later (as the wheels on PyPI are), AWS-LC or BoringSSL.
+Otherwise, those operations raise `NotSupportedError`. `v5.local` and `v6.local` work with any backend.
 
 
 ## Supported PASERK Types
@@ -99,19 +107,19 @@ PySETO also supports [PASERK (Platform-Agnostic Serialized Keys)](https://github
 Currently, following PASERK types are supported:
 
 
-|               |  v4  |  v3  |  v2  |  v1  |
-| ------------- | ---- | ---- | ---- | ---- |
-| `lid`         |  ✅  |  ✅  |  ✅  |  ✅  |
-| `sid`         |  ✅  |  ✅  |  ✅  |  ✅  |
-| `pid`         |  ✅  |  ✅  |  ✅  |  ✅  |
-| `local`       |  ✅  |  ✅  |  ✅  |  ✅  |
-| `secret`      |  ✅  |  ✅  |  ✅  |  ✅  |
-| `public`      |  ✅  |  ✅  |  ✅  |  ✅  |
-| `seal`        |  ✅  |  ✅  |  ✅  |  ✅  |
-| `local-wrap`  |  ✅  |  ✅  |  ✅  |  ✅  |
-| `secret-wrap` |  ✅  |  ✅  |  ✅  |  ✅  |
-| `local-pw`    |  ✅  |  ✅  |  ✅  |  ✅  |
-| `secret-pw`   |  ✅  |  ✅  |  ✅  |  ✅  |
+|               |  v6  |  v5  |  v4  |  v3  |  v2  |  v1  |
+| ------------- | ---- | ---- | ---- | ---- | ---- | ---- |
+| `lid`         |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |
+| `sid`         |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |
+| `pid`         |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |
+| `local`       |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |
+| `secret`      |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |
+| `public`      |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |
+| `seal`        |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |
+| `local-wrap`  |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |
+| `secret-wrap` |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |
+| `local-pw`    |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |
+| `secret-pw`   |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |  ✅  |
 
 
 ## PASETO Usage
@@ -170,6 +178,67 @@ assert (
     == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
 )
 ```
+
+### Post-quantum tokens: v5 and v6
+
+`v5` and `v6` are the post-quantum counterparts of `v3` and `v4` respectively. `v5.local` and `v6.local` use
+the same algorithms as `v3.local` and `v4.local`, while `v5.public` and `v6.public` sign tokens with ML-DSA-87
+and ML-DSA-44 (FIPS 204) respectively. They are used in the same way as the other versions, with the following differences:
+
+- A `local` key MUST be exactly 32 bytes long.
+- A `public` token is far larger than those of the other versions: an ML-DSA-44 signature is 2,420 bytes long
+  and an ML-DSA-87 signature is 4,627 bytes long.
+- A token is parsed strictly. For example, a token with an empty footer or `=` padding is rejected.
+
+```py
+from secrets import token_bytes
+
+import pyseto
+from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA44PrivateKey
+from cryptography.hazmat.primitives.serialization import (
+    Encoding,
+    NoEncryption,
+    PrivateFormat,
+    PublicFormat,
+)
+from pyseto import Key
+
+# v6.public: generate an ML-DSA-44 key pair (use MLDSA87PrivateKey for v5.public).
+sk = MLDSA44PrivateKey.generate()
+private_key_pem = sk.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption())
+public_key_pem = sk.public_key().public_bytes(
+    Encoding.PEM, PublicFormat.SubjectPublicKeyInfo
+)
+
+private_key = Key.new(version=6, purpose="public", key=private_key_pem)
+token = pyseto.encode(
+    private_key,
+    b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}',
+)
+
+public_key = Key.new(version=6, purpose="public", key=public_key_pem)
+decoded = pyseto.decode(public_key, token)
+
+assert (
+    decoded.payload
+    == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
+)
+
+# v6.local: the key must be 32 bytes long.
+key = Key.new(version=6, purpose="local", key=token_bytes(32))
+token = pyseto.encode(
+    key, b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
+)
+decoded = pyseto.decode(key, token)
+
+assert (
+    decoded.payload
+    == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
+)
+```
+
+A `v5.public`/`v6.public` key can also be created from a raw ML-DSA public key or a 32-byte ML-DSA seed with
+`Key.from_asymmetric_key_params(version, x=public_key)` or `Key.from_asymmetric_key_params(version, d=seed)`.
 
 ### Using serializer/deserializer for payload and footer
 
@@ -412,8 +481,8 @@ assert (
 
 ### Asymmetric Encryption
 
-PySETO supports asymmetric encryption (key sealing) for all versions (`v1`, `v2`, `v3` and `v4`).
-A local key can be sealed with a PEM formatted asymmetric public key (RSA-4096 with public exponent 65537 for `v1`,
+PySETO supports asymmetric encryption (key sealing) for all versions (`v1`, `v2`, `v3`, `v4`, `v5` and `v6`).
+For `v1` to `v4`, a local key can be sealed with a PEM formatted asymmetric public key (RSA-4096 with public exponent 65537 for `v1`,
 X25519 for `v2`/`v4` and P-384 for `v3`) and unsealed with the corresponding secret key.
 
 ```py
@@ -439,7 +508,37 @@ assert (
 )
 ```
 
-Key searing for `v1` and `v3` have not been supported yet.
+A `v5.local` key is sealed with ML-KEM-1024 (FIPS 203) and a `v6.local` key is sealed with
+[X-Wing](https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/) (ML-KEM-768 + X25519):
+
+- `v5`: `sealing_key` is an ML-KEM-1024 public key (the raw 1,568-byte key or a PEM formatted one) and
+  `unsealing_key` is the corresponding secret key (the raw 64-byte seed or a PEM formatted one).
+- `v6`: `sealing_key` is a raw 1,216-byte X-Wing public key and `unsealing_key` is the corresponding raw 32-byte secret key.
+  You can generate them with `pyseto.xwing.generate_key_pair()`.
+
+```py
+from secrets import token_bytes
+
+import pyseto
+from pyseto import Key, xwing
+
+unsealing_key, sealing_key = xwing.generate_key_pair()
+
+raw_key = Key.new(version=6, purpose="local", key=token_bytes(32))
+token = pyseto.encode(
+    raw_key,
+    b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}',
+)
+
+sealed_key = raw_key.to_paserk(sealing_key=sealing_key)
+unsealed_key = Key.from_paserk(sealed_key, unsealing_key=unsealing_key)
+decoded = pyseto.decode(unsealed_key, token)
+
+assert (
+    decoded.payload
+    == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
+)
+```
 
 
 ## API Reference

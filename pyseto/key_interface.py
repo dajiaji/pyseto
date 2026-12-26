@@ -27,7 +27,7 @@ class KeyInterface:
     @property
     def version(self) -> int:
         """
-        The version of the key. It will be ``1``, ``2``, ``3`` or ``4``.
+        The version of the key. It will be ``1``, ``2``, ``3``, ``4``, ``5`` or ``6``.
         """
         return self._version
 
@@ -87,21 +87,25 @@ class KeyInterface:
             password (Union[bytes, str]): A password to wrap the key. If the
                 `password` is specified, neither `wrapping_key` nor
                 `sealing_key` should be specified.
-            sealing_key (Union[bytes, str]): A PEM formatted asymmetric public
-                key to seal the key. It can only be used for a local key and
-                cannot be used with `wrapping_key` or `password`.
+            sealing_key (Union[bytes, str]): An asymmetric public key to seal
+                the key. It is a PEM formatted key for `v1` to `v4`, an
+                ML-KEM-1024 key (PEM formatted or the raw 1568-byte key) for
+                `v5`, and a raw 1216-byte X-Wing encapsulation key for `v6`. It
+                can only be used for a local key and cannot be used with
+                `wrapping_key` or `password`.
             iteration (int): An iteration count used for password-based key
-                wrapping. This argument will only be used when the `password` is
-                specified.
-            memory_cost (int): Amount of memory to use for password-based key
-                wrapping using argon2. This argument will only be used when
-                the `password` is specified for `v2/v4` key.
+                wrapping using PBKDF2. This argument will only be used when
+                the `password` is specified for `v1/v3/v5` key.
+            memory_cost (int): Amount of memory (in kibibytes) to use for
+                password-based key wrapping using argon2. This argument will
+                only be used when the `password` is specified for `v2/v4/v6`
+                key.
             time_cost (int):  Number of iterations to perform for password-based
                 key wrapping using argon2. This argument will only be used when
-                the `password` is specified for `v2/v4` key.
+                the `password` is specified for `v2/v4/v6` key.
             parallelism (int): Degree of parallelism for password-based key
                 wrapping using argon2. This argument will only be used when
-                the `password` is specified for `v2/v4` key.
+                the `password` is specified for `v2/v4/v6` key.
         Returns:
             str: A PASERK string.
         Raise:
@@ -122,11 +126,12 @@ class KeyInterface:
     def to_peer_paserk_id(self) -> str:
         """
         Returns the peer(public) PASERK ID of the key.
-        It can be used only in case that the key is `k2.secret` or `k4.secret`.
+        It can be used only in case that the key is an asymmetric secret key
+        (`secret`).
 
         Returns:
-            str: A peer PASERK ID string. If the key is neither `k2.secret` nor
-                `k4.secret`, an empty string will be returned.
+            str: A peer PASERK ID string. If the key is not an asymmetric
+                secret key, an empty string will be returned.
         """
         return ""
 

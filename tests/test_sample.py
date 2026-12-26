@@ -5,11 +5,20 @@ from secrets import token_bytes
 
 import freezegun
 import iso8601
+import pytest
+from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA44PrivateKey, MLDSA87PrivateKey
+from cryptography.hazmat.primitives.asymmetric.mlkem import MLKEM1024PrivateKey
+from cryptography.hazmat.primitives.serialization import (
+    Encoding,
+    NoEncryption,
+    PrivateFormat,
+    PublicFormat,
+)
 
 import pyseto
-from pyseto import Key, Paseto
+from pyseto import Key, Paseto, xwing
 
-from .utils import get_path
+from .utils import get_path, requires_mldsa, requires_mlkem
 
 
 class TestSample:
@@ -292,6 +301,110 @@ class TestSample:
             unsealed_key = Key.from_paserk(sealed_key, unsealing_key=key_file.read())
         decoded = pyseto.decode(unsealed_key, token)
         assert decoded.payload == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
+
+    @requires_mldsa
+    def test_sample_v6(self):
+        # v6.public: generate an ML-DSA-44 key pair (use MLDSA87PrivateKey for v5.public).
+        sk = MLDSA44PrivateKey.generate()
+        private_key_pem = sk.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption())
+        public_key_pem = sk.public_key().public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo)
+
+        private_key = Key.new(version=6, purpose="public", key=private_key_pem)
+        token = pyseto.encode(
+            private_key,
+            b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}',
+        )
+
+        public_key = Key.new(version=6, purpose="public", key=public_key_pem)
+        decoded = pyseto.decode(public_key, token)
+
+        assert decoded.payload == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
+
+        # v6.local: the key must be 32 bytes long.
+        key = Key.new(version=6, purpose="local", key=token_bytes(32))
+        token = pyseto.encode(key, b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}')
+        decoded = pyseto.decode(key, token)
+
+        assert decoded.payload == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
+
+    @requires_mlkem
+    def test_sample_paserk_seal_v6(self):
+        unsealing_key, sealing_key = xwing.generate_key_pair()
+
+        raw_key = Key.new(version=6, purpose="local", key=token_bytes(32))
+        token = pyseto.encode(
+            raw_key,
+            b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}',
+        )
+
+        sealed_key = raw_key.to_paserk(sealing_key=sealing_key)
+        unsealed_key = Key.from_paserk(sealed_key, unsealing_key=unsealing_key)
+        decoded = pyseto.decode(unsealed_key, token)
+
+        assert decoded.payload == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
+
+    @requires_mlkem
+    def test_sample_paserk_seal_v5(self):
+        sk = MLKEM1024PrivateKey.generate()
+        unsealing_key = sk.private_bytes_raw()
+        sealing_key = sk.public_key().public_bytes_raw()
+
+        raw_key = Key.new(version=5, purpose="local", key=token_bytes(32))
+        token = pyseto.encode(
+            raw_key,
+            b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}',
+        )
+
+        sealed_key = raw_key.to_paserk(sealing_key=sealing_key)
+        unsealed_key = Key.from_paserk(sealed_key, unsealing_key=unsealing_key)
+        decoded = pyseto.decode(unsealed_key, token)
+
+        assert decoded.payload == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
+
+    @pytest.mark.parametrize("version, generator", [(5, MLDSA87PrivateKey), (6, MLDSA44PrivateKey)])
+    @requires_mldsa
+    def test_sample_rtd_v5_v6_public(self, version, generator):
+        sk = generator.generate()
+        private_key_pem = sk.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption())
+        public_key_pem = sk.public_key().public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo)
+
+        private_key = Key.new(version=version, purpose="public", key=private_key_pem)
+        token = pyseto.encode(
+            private_key,
+            payload=b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}',
+            footer=b"This is a footer",  # Optional
+            implicit_assertion=b"xyz",  # Optional
+        )
+
+        public_key = Key.new(version=version, purpose="public", key=public_key_pem)
+        decoded = pyseto.decode(public_key, token, implicit_assertion=b"xyz")
+
+        assert decoded.payload == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
+        assert decoded.footer == b"This is a footer"
+        assert decoded.version == f"v{version}"
+        assert decoded.purpose == "public"
+
+        private_key = Key.from_asymmetric_key_params(version, d=sk.private_bytes_raw())
+        public_key = Key.from_asymmetric_key_params(version, x=sk.public_key().public_bytes_raw())
+        decoded = pyseto.decode(public_key, pyseto.encode(private_key, b"Hello world!"))
+        assert decoded.payload == b"Hello world!"
+
+    @pytest.mark.parametrize("version", [5, 6])
+    def test_sample_rtd_v5_v6_local(self, version):
+        key = Key.new(version=version, purpose="local", key=token_bytes(32))
+        token = pyseto.encode(
+            key,
+            payload=b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}',
+            footer=b"This is a footer",  # Optional
+            implicit_assertion=b"xyz",  # Optional
+        )
+
+        decoded = pyseto.decode(key, token, implicit_assertion=b"xyz")
+
+        assert decoded.payload == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
+        assert decoded.footer == b"This is a footer"
+        assert decoded.version == f"v{version}"
+        assert decoded.purpose == "local"
 
     def test_sample_rtd_v4_public(self):
         with open(get_path("keys/private_key_ed25519.pem")) as key_file:

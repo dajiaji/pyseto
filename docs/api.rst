@@ -18,3 +18,7 @@ API Reference
    :undoc-members:
    :show-inheritance:
    :member-order: bysource
+
+.. automodule:: pyseto.xwing
+   :members:
+   :member-order: bysource
