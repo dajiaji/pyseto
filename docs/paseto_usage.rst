@@ -97,7 +97,7 @@ v6.local
 --------
 
 Authenticated Encryption with XChaCha20 + BLAKE2b-MAC (Encrypt-then-MAC). The algorithms are the same as
-those of ``v4.local``, but the key MUST be exactly 32 bytes long.
+those of ``v4.local``, and the key MUST be exactly 32 bytes long as well.
 
 .. code-block:: python
 
@@ -163,7 +163,7 @@ v5.local
 --------
 
 Symmetric Authenticated Encryption with AES-256-CTR + HMAC-SHA384 (Encrypt-then-MAC). The algorithms are the
-same as those of ``v3.local``, but the key MUST be exactly 32 bytes long.
+same as those of ``v3.local``, and the key MUST be exactly 32 bytes long as well.
 
 .. code-block:: python
 
@@ -238,12 +238,17 @@ v4.local
 
 Authenticated Encryption with XChaCha20 + BLAKE2b-MAC (Encrypt-then-MAC).
 
+A ``local`` key MUST be exactly 32 bytes long. Generate it with a cryptographically secure
+random number generator such as ``secrets.token_bytes(32)``. Do not use a password or any
+other human-chosen string as the key.
+
 .. code-block:: python
 
     import pyseto
     from pyseto import Key
+    from secrets import token_bytes
 
-    key = Key.new(version=4, purpose="local", key=b"our-secret")
+    key = Key.new(version=4, purpose="local", key=token_bytes(32))
     token = pyseto.encode(
         key,
         payload=b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}',
@@ -307,12 +312,17 @@ v3.local
 
 Symmetric Authenticated Encryption with AES-256-CTR + HMAC-SHA384 (Encrypt-then-MAC).
 
+A ``local`` key MUST be exactly 32 bytes long. Generate it with a cryptographically secure
+random number generator such as ``secrets.token_bytes(32)``. Do not use a password or any
+other human-chosen string as the key.
+
 .. code-block:: python
 
     import pyseto
     from pyseto import Key
+    from secrets import token_bytes
 
-    key = Key.new(version=3, purpose="local", key=b"our-secret")
+    key = Key.new(version=3, purpose="local", key=token_bytes(32))
     token = pyseto.encode(
         key,
         payload=b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}',
@@ -379,8 +389,9 @@ v2.local
 Symmetric Authenticated Encryption with XChaCha20-Poly1305 (192-bit nonce,
 256-bit key and 128-bit authentication tag).
 
-
-In this case, you must use 32 byte key as follows:
+A ``local`` key MUST be exactly 32 bytes long. Generate it with a cryptographically secure
+random number generator such as ``secrets.token_bytes(32)``. Do not use a password or any
+other human-chosen string as the key.
 
 .. code-block:: python
 
@@ -454,13 +465,17 @@ v1.local
 
 Symmetric Authenticated Encryption with AES-256-CTR + HMAC-SHA384 (Encrypt-then-MAC).
 
+A ``local`` key MUST be exactly 32 bytes long. Generate it with a cryptographically secure
+random number generator such as ``secrets.token_bytes(32)``. Do not use a password or any
+other human-chosen string as the key.
+
 .. code-block:: python
 
     import pyseto
     from pyseto import Key
     from secrets import token_bytes
 
-    key = Key.new(version=1, purpose="local", key=b"our-secret")
+    key = Key.new(version=1, purpose="local", key=token_bytes(32))
     token = pyseto.encode(
         key,
         payload=b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}',

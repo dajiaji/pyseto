@@ -10,6 +10,9 @@ from pyseto import DecryptError, Key, NotSupportedError
 from pyseto.key_interface import KeyInterface
 from pyseto.key_nist import _MAX_PBKDF2_ITERATIONS as _MAX_PBKDF2
 from pyseto.utils import base64url_decode, base64url_encode
+from pyseto.versions.v1 import V1Local
+from pyseto.versions.v3 import V3Local
+from pyseto.versions.v4 import V4Local
 
 from .utils import load_jwk, load_key
 
@@ -865,3 +868,27 @@ class TestKey:
             k.to_paserk(wrapping_key="xxx", password="yyy")
             pytest.fail("to_paserk() should fail.")
         assert "Only one of wrapping_key or password should be specified." in str(err.value)
+
+    @pytest.mark.parametrize("version", [1, 3, 4])
+    def test_key_local_longer_than_32_bytes_warns_at_the_caller(self, version):
+        # The warning must name the line of the application which built the key, whichever path it took.
+        local = {1: V1Local, 3: V3Local, 4: V4Local}[version]
+        key = token_bytes(48)
+        wrapping_key = token_bytes(32)
+        with pytest.warns(FutureWarning):
+            k = Key.new(version, "local", key)
+        paserks = [
+            (k.to_paserk(), {}),
+            (k.to_paserk(wrapping_key=wrapping_key), {"wrapping_key": wrapping_key}),
+            (k.to_paserk(password="our-secret"), {"password": "our-secret"}),
+        ]
+
+        with pytest.warns(FutureWarning) as record:
+            Key.new(version, "local", key)
+            local(key)
+            for paserk, kwargs in paserks:
+                Key.from_paserk(paserk, **kwargs)
+
+        assert len(record) == 5
+        for w in record:
+            assert w.filename == __file__

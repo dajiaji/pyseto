@@ -4,6 +4,9 @@ Changes
 Unreleased
 ----------
 
+- **Breaking change:** Reject a key shorter than 32 bytes for ``v1.local``, ``v3.local`` and ``v4.local``. The PASETO specification requires a 32-byte key, but until now only ``v2.local`` was checked. ``Key.new()`` and ``Key.from_paserk()`` now raise ``ValueError`` for such a key. If you used a shorter or human-chosen key, generate a new 32-byte random key (e.g. ``secrets.token_bytes(32)``) and rotate to it. Reported by Abdelrhman Sleem.
+- Deprecate a key longer than 32 bytes for ``v1.local``, ``v3.local`` and ``v4.local``. As an interim measure it is still accepted (up to 64 bytes for ``v4.local``, as before) and emits ``FutureWarning``; it will be rejected in a future release. Rotate to a 32-byte key.
+- Use 32-byte random keys in the ``local`` examples of README and the docs.
 - Add support for the post-quantum PASETO versions ``v5`` (``v5.local``, and ``v5.public`` with ML-DSA-87) and ``v6`` (``v6.local``, and ``v6.public`` with ML-DSA-44).
 - Add support for all of the PASERK types for ``k5`` and ``k6``, including ``seal`` with ML-KEM-1024 (``k5``) and X-Wing (``k6``).
 - Add ``pyseto.xwing``, an X-Wing implementation built on ML-KEM-768 and X25519 of pyca/cryptography.

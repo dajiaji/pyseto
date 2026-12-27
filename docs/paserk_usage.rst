@@ -19,7 +19,7 @@ Serializing/Deserializing PASERK
     from pyseto import Key
 
     # pyseto.Key can be generated from PASERK.
-    symmetric_key = Key.new(version=4, purpose="local", key=b"our-secret")
+    symmetric_key = Key.from_paserk("k4.local.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8")
     private_key = Key.from_paserk(
         "k4.secret.tMv7Q99M4hByfZU-SnEzB_oZu32fhQQUONnhG5QqN3Qeudu7vAR8A_1wYE4AcfCYfhayi3VyJcEfAEFdDiCxog"
     )
@@ -37,7 +37,10 @@ Serializing/Deserializing PASERK
     )
 
     # PASERK can be derived from pyseto.Key.
-    assert symmetric_key.to_paserk() == "k4.local.b3VyLXNlY3JldA"
+    assert (
+        symmetric_key.to_paserk()
+        == "k4.local.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8"
+    )
     assert (
         private_key.to_paserk()
         == "k4.secret.tMv7Q99M4hByfZU-SnEzB_oZu32fhQQUONnhG5QqN3Qeudu7vAR8A_1wYE4AcfCYfhayi3VyJcEfAEFdDiCxog"
@@ -55,7 +58,7 @@ Serializing PASERK ID
     from pyseto import Key
 
     # pyseto.Key can be generated from PASERK.
-    symmetric_key = Key.new(version=4, purpose="local", key=b"our-secret")
+    symmetric_key = Key.from_paserk("k4.local.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8")
     private_key = Key.from_paserk(
         "k4.secret.tMv7Q99M4hByfZU-SnEzB_oZu32fhQQUONnhG5QqN3Qeudu7vAR8A_1wYE4AcfCYfhayi3VyJcEfAEFdDiCxog"
     )
@@ -64,7 +67,7 @@ Serializing PASERK ID
     # PASERK ID can be derived from pyseto.Key.
     assert (
         symmetric_key.to_paserk_id()
-        == "k4.lid._D6kgTzxgiPGk35gMj9bukgj4En2H94u22wVX9zaoh05"
+        == "k4.lid.iVtYQDjr5gEijCSjJC3fQaJm7nCeQSeaty0Jixy8dbsk"
     )
     assert (
         private_key.to_paserk()
@@ -86,8 +89,9 @@ In case of ``local-wrap.pie``:
 
     import pyseto
     from pyseto import Key
+    from secrets import token_bytes
 
-    raw_key = Key.new(version=4, purpose="local", key=b"our-secret")
+    raw_key = Key.new(version=4, purpose="local", key=token_bytes(32))
     wrapping_key = token_bytes(32)
     wpk = raw_key.to_paserk(wrapping_key=wrapping_key)
     token = pyseto.encode(
@@ -97,7 +101,6 @@ In case of ``local-wrap.pie``:
     unwrapped_key = Key.from_paserk(wpk, wrapping_key=wrapping_key)
     decoded = pyseto.decode(unwrapped_key, token)
 
-    # assert wpk == "k4.local-wrap.pie.TNKEwC4K1xBcgJ_GiwWAoRlQFE33HJO3oN9DHEZ05pieSCd-W7bgAL64VG9TZ_pBkuNBFHNrfOGHtnfnhYGdbz5-x3CxShhPJxg"
     assert (
         decoded.payload
         == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
@@ -142,8 +145,9 @@ In case of ``local-pw``:
 
     import pyseto
     from pyseto import Key
+    from secrets import token_bytes
 
-    raw_key = Key.new(version=4, purpose="local", key=b"our-secret")
+    raw_key = Key.new(version=4, purpose="local", key=token_bytes(32))
     token = pyseto.encode(
         raw_key, b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
     )
@@ -152,7 +156,6 @@ In case of ``local-pw``:
     unwrapped_key = Key.from_paserk(wpk, password="our-secret")
     decoded = pyseto.decode(unwrapped_key, token)
 
-    # assert wpk == "k4.local-pw.HrCs9Pu-2LB0l7jkHB-x2gAAAAAA8AAAAAAAAgAAAAGttW0IHZjQCHJdg-Vc3tqO_GSLR4vzLl-yrKk2I-l8YHj6jWpC0lQB2Z7uzTtVyV1rd_EZQPzHdw5VOtyucP0FkCU"
     assert (
         decoded.payload
         == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
@@ -195,11 +198,12 @@ X25519 for `v2`/`v4` and P-384 for `v3`) and unsealed with the corresponding sec
 
     import pyseto
     from pyseto import Key
+    from secrets import token_bytes
 
     private_key_pem = b"-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VuBCIEIFAF7jSCZHFgWvC8hUkXr55Az6Pot2g4zOAUxck0/6x8\n-----END PRIVATE KEY-----"
     public_key_pem = b"-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VuAyEAFv8IXsICYj0paznDK/99GyCsFOIGnfY87ayyNSIvSB4=\n-----END PUBLIC KEY-----"
 
-    raw_key = Key.new(version=4, purpose="local", key=b"our-secret")
+    raw_key = Key.new(version=4, purpose="local", key=token_bytes(32))
     token = pyseto.encode(
         raw_key,
         b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}',

@@ -48,10 +48,12 @@ class Key:
                 ``2``, ``3``, ``4``, ``5`` or ``6``.
             purpose (str): The purpose of the key. It will be ``public`` or
                 ``local``.
-            key (Union[bytes, str]): A key itself or keying material. If the
-                purpose is ``public``, it must be a PEM formatted key. If the
-                purpose is ``local`` and the version is ``5`` or ``6``, it
-                must be exactly 32 bytes long.
+            key (Union[bytes, str]): A key itself. If the purpose is ``public``,
+                it must be a PEM formatted key. If the purpose is ``local``,
+                it must be exactly 32 bytes long. For ``v1.local``,
+                ``v3.local`` and ``v4.local``, a longer key is still accepted
+                for backward compatibility, but it is deprecated and emits
+                ``FutureWarning``.
         Returns:
             KeyInterface: A PASETO key object.
         Raise:

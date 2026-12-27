@@ -71,11 +71,16 @@ v4.public
 v4.local
 --------
 
+A ``local`` key MUST be exactly 32 bytes long. Generate it with a cryptographically secure
+random number generator such as ``secrets.token_bytes(32)``. Do not use a password or any
+other human-chosen string as the key.
+
 .. code-block:: pycon
 
     >>> import pyseto
     >>> from pyseto import Key
-    >>> key = Key.new(version=4, purpose="local", key=b"our-secret")
+    >>> from secrets import token_bytes
+    >>> key = Key.new(version=4, purpose="local", key=token_bytes(32))
     >>> token = pyseto.encode(
     ...     key, '{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
     ... )

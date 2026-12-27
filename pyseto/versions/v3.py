@@ -21,6 +21,7 @@ from ..key_nist import NISTKey
 from ..utils import (
     base64url_decode,
     base64url_encode,
+    check_local_key_length,
     ec_public_key_compress,
     i2osp,
     os2ip,
@@ -37,7 +38,8 @@ class V3Local(NISTKey):
     _TYPE = "local"
 
     def __init__(self, key: str | bytes):
-        super().__init__(key)
+        super().__init__(key if isinstance(key, bytes) else key.encode("utf-8"))
+        check_local_key_length(self._VERSION, self._key)
         return
 
     def encrypt(

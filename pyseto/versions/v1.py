@@ -15,7 +15,7 @@ from cryptography.hazmat.primitives.serialization import (
 from ..exceptions import DecryptError, SignError, VerifyError
 from ..key_interface import KeyInterface
 from ..key_nist import NISTKey
-from ..utils import base64url_decode, base64url_encode, pae
+from ..utils import base64url_decode, base64url_encode, check_local_key_length, pae
 
 
 class V1Local(NISTKey):
@@ -27,7 +27,8 @@ class V1Local(NISTKey):
     _TYPE = "local"
 
     def __init__(self, key: str | bytes):
-        super().__init__(key)
+        super().__init__(key if isinstance(key, bytes) else key.encode("utf-8"))
+        check_local_key_length(self._VERSION, self._key)
         return
 
     def to_paserk_id(self) -> str:
