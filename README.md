@@ -575,6 +575,11 @@ $ uv sync --frozen
 $ uv run pre-commit install
 ```
 
+Use Python 3.13 or later for development. Some tools are only installed on newer
+Pythons because the patched releases of their dependencies require them:
+`pre-commit` and `pip-audit` need Python 3.11+, and the docs toolchain (Sphinx)
+needs Python 3.13+. The test suite itself runs on every supported version.
+
 ### Dependency updates
 
 `[tool.uv]` in `pyproject.toml` pins `exclude-newer = "2 days"`, so resolution only

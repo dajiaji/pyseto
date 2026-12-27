@@ -38,9 +38,13 @@ jobs:
       shell: pwsh
     - name: Install the project dependencies
       run: uv sync --frozen --all-groups
+    # pre-commit and the docs toolchain are only installed on newer Pythons (see the
+    # markers in pyproject.toml), so lint and docs run on the primary version only.
     - name: Run checks
+      if: matrix.python-version == env.PRIMARY_PYTHON_VERSION
       run: uv run pre-commit run --all-files
     - name: Run docs build
+      if: matrix.python-version == env.PRIMARY_PYTHON_VERSION
       run: uv run sphinx-build -n -T -W -b html docs docs/_build/html
     - name: Run tests
       run: uv run pytest -ra --cov=pyseto --cov-report=term --cov-report=xml tests
