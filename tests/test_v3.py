@@ -1,9 +1,11 @@
+import warnings
 from secrets import token_bytes
 
 import pytest
 
 import pyseto
 from pyseto import DecryptError, EncryptError, Key, SignError, VerifyError
+from pyseto.utils import base64url_encode
 from pyseto.versions.v3 import V3Local, V3Public
 
 from .utils import load_key
@@ -18,6 +20,10 @@ class TestV3Local:
         "key, msg",
         [
             (b"", "key must be specified."),
+            (token_bytes(1), "key must be 32 bytes long."),
+            (token_bytes(8), "key must be 32 bytes long."),
+            (token_bytes(16), "key must be 32 bytes long."),
+            (token_bytes(31), "key must be 32 bytes long."),
         ],
     )
     def test_v3_local_new_with_invalid_arg(self, key, msg):
@@ -26,9 +32,40 @@ class TestV3Local:
             pytest.fail("Key.new() should fail.")
         assert msg in str(err.value)
 
+    def test_v3_local_new_with_str(self):
+        k = V3Local("é" * 16)
+        assert k.to_paserk() == Key.new(3, "local", ("é" * 16).encode("utf-8")).to_paserk()
+        token = k.encrypt(b"Hello world!")
+        assert pyseto.decode(Key.new(3, "local", "é" * 16), token).payload == b"Hello world!"
+
+    def test_v3_local_new_with_str_is_measured_in_bytes(self):
+        # 32 characters, but 64 bytes: it is a longer key, not a 32-byte one.
+        with pytest.warns(FutureWarning, match="longer than 32 bytes is deprecated"):
+            V3Local("é" * 32)
+        # 31 characters, but 62 bytes: long enough.
+        with pytest.warns(FutureWarning, match="longer than 32 bytes is deprecated"):
+            V3Local("é" * 31)
+        with pytest.raises(ValueError) as err:
+            V3Local("é" * 15)
+            pytest.fail("V3Local() should fail.")
+        assert "key must be 32 bytes long." in str(err.value)
+
+    def test_v3_local_new_with_32_byte_key_does_not_warn(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            Key.new(3, "local", token_bytes(32))
+
+    @pytest.mark.parametrize("size", [33, 64, 65])
+    def test_v3_local_new_with_longer_key(self, size):
+        key = token_bytes(size)
+        with pytest.warns(FutureWarning, match="A v3.local key longer than 32 bytes is deprecated"):
+            k = Key.new(3, "local", key)
+        token = pyseto.encode(k, b"Hello world!")
+        assert pyseto.decode(k, token).payload == b"Hello world!"
+
     def test_v3_local_decrypt_via_decode_with_wrong_key(self):
-        k1 = Key.new(3, "local", b"our-secret")
-        k2 = Key.new(3, "local", b"others-secret")
+        k1 = Key.new(3, "local", token_bytes(32))
+        k2 = Key.new(3, "local", token_bytes(32))
         token = pyseto.encode(k1, b"Hello world!")
         with pytest.raises(DecryptError) as err:
             pyseto.decode(k2, token)
@@ -36,7 +73,7 @@ class TestV3Local:
         assert "Failed to decrypt." in str(err.value)
 
     def test_v3_local_encrypt_with_invalid_arg(self):
-        k = Key.new(3, "local", b"our-secret")
+        k = Key.new(3, "local", token_bytes(32))
         with pytest.raises(EncryptError) as err:
             k.encrypt(None)
             pytest.fail("pyseto.encrypt() should fail.")
@@ -53,7 +90,7 @@ class TestV3Local:
         ],
     )
     def test_v3_local_encrypt_via_encode_with_wrong_nonce(self, nonce):
-        k = Key.new(3, "local", b"our-secret")
+        k = Key.new(3, "local", token_bytes(32))
         with pytest.raises(ValueError) as err:
             pyseto.encode(k, b"Hello world!", nonce=nonce)
             pytest.fail("pyseto.encode() should fail.")
@@ -103,8 +140,24 @@ class TestV3Local:
             pytest.fail("Key.from_paserk should fail.")
         assert msg in str(err.value)
 
+    @pytest.mark.parametrize("size", [33, 64, 65])
+    def test_v3_local_from_paserk_with_longer_key(self, size):
+        key = token_bytes(size)
+        paserk = "k3.local." + base64url_encode(key).decode("utf-8")
+        with pytest.warns(FutureWarning, match="longer than 32 bytes is deprecated"):
+            k = Key.from_paserk(paserk)
+        assert k.to_paserk() == paserk
+
+    @pytest.mark.parametrize("size", [1, 8, 16, 31])
+    def test_v3_local_from_paserk_with_invalid_key_length(self, size):
+        paserk = "k3.local." + base64url_encode(token_bytes(size)).decode("utf-8")
+        with pytest.raises(ValueError) as err:
+            Key.from_paserk(paserk)
+            pytest.fail("Key.from_paserk should fail.")
+        assert "key must be 32 bytes long." in str(err.value)
+
     def test_v3_local_to_peer_paserk_id(self):
-        k = Key.new(3, "local", b"our-secret")
+        k = Key.new(3, "local", token_bytes(32))
         assert k.to_peer_paserk_id() == ""
 
     # @pytest.mark.parametrize(

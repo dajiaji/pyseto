@@ -1,7 +1,48 @@
 import base64
+import os
 import re
+import sys
+import warnings
 
 _BASE64URL_CHARS = re.compile(r"[A-Za-z0-9_-]*")
+_PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__)) + os.sep
+
+
+def _stacklevel_of_caller() -> int:
+    """
+    Returns the ``stacklevel`` for ``warnings.warn`` that points at the code calling into this package.
+
+    A key is built through several paths of different depths (``Key.new``, ``Key.from_paserk`` with or without
+    unwrapping, or a constructor), so a fixed number would blame a line of this package for most of them.
+    """
+    level = 1
+    frame = sys._getframe(1).f_back  # The caller of the function which is about to warn.
+    while frame is not None:
+        level += 1
+        if not os.path.abspath(frame.f_code.co_filename).startswith(_PACKAGE_DIR):
+            break
+        frame = frame.f_back
+    return level
+
+
+def check_local_key_length(version: int, key: bytes, max_length: int = 0) -> None:
+    """
+    Checks the length of a key for ``v1.local``, ``v3.local`` or ``v4.local``.
+
+    The PASETO specification requires a 32-byte key, so a shorter key is rejected.
+    A longer key has been accepted so far and is still accepted for the time being,
+    with a warning, so that a key already in use keeps working until it is rotated.
+    ``max_length`` is the upper limit of the underlying primitive, if it has one.
+    """
+    if len(key) < 32 or (max_length and len(key) > max_length):
+        raise ValueError("key must be 32 bytes long.")
+    if len(key) > 32:
+        warnings.warn(
+            f"A v{version}.local key longer than 32 bytes is deprecated and will be rejected in a future release. "
+            "Rotate to a 32-byte key.",
+            FutureWarning,
+            stacklevel=_stacklevel_of_caller(),
+        )
 
 
 def i2osp(x: int, x_len: int) -> bytes:

@@ -27,7 +27,7 @@ class TestSample:
     """
 
     def test_sample_v4_local_old(self):
-        key = Key.new(4, "local", b"our-secret")
+        key = Key.new(4, "local", token_bytes(32))
         token = pyseto.encode(
             key,
             b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}',
@@ -55,7 +55,7 @@ class TestSample:
         assert decoded.payload == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
 
     def test_sample_v4_local(self):
-        key = Key.new(version=4, purpose="local", key=b"our-secret")
+        key = Key.new(version=4, purpose="local", key=token_bytes(32))
         token = pyseto.encode(
             key,
             b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}',
@@ -103,7 +103,7 @@ class TestSample:
         assert decoded.payload["exp"] == "2022-01-01T00:00:00+00:00"
 
     def test_sample_v4_local_with_serializer(self):
-        key = Key.new(version=4, purpose="local", key=b"out-secret")
+        key = Key.new(version=4, purpose="local", key=token_bytes(32))
         token = pyseto.encode(
             key,
             {"data": "this is a signed message"},
@@ -193,7 +193,7 @@ class TestSample:
         assert iso8601.parse_date(decoded.payload["exp"]) >= now
 
     def test_sample_paserk(self):
-        symmetric_key = Key.new(version=4, purpose="local", key=b"our-secret")
+        symmetric_key = Key.from_paserk("k4.local.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8")
         private_key = Key.from_paserk(
             "k4.secret.tMv7Q99M4hByfZU-SnEzB_oZu32fhQQUONnhG5QqN3Qeudu7vAR8A_1wYE4AcfCYfhayi3VyJcEfAEFdDiCxog"
         )
@@ -206,7 +206,7 @@ class TestSample:
         decoded = pyseto.decode(public_key, token)
         assert decoded.payload == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
 
-        assert symmetric_key.to_paserk() == "k4.local.b3VyLXNlY3JldA"
+        assert symmetric_key.to_paserk() == "k4.local.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8"
         assert (
             private_key.to_paserk()
             == "k4.secret.tMv7Q99M4hByfZU-SnEzB_oZu32fhQQUONnhG5QqN3Qeudu7vAR8A_1wYE4AcfCYfhayi3VyJcEfAEFdDiCxog"
@@ -214,22 +214,20 @@ class TestSample:
         assert public_key.to_paserk() == "k4.public.Hrnbu7wEfAP9cGBOAHHwmH4Wsot1ciXBHwBBXQ4gsaI"
 
     def test_sample_paserk_id(self):
-        symmetric_key = Key.new(version=4, purpose="local", key=b"our-secret")
+        symmetric_key = Key.from_paserk("k4.local.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8")
         private_key = Key.from_paserk(
             "k4.secret.tMv7Q99M4hByfZU-SnEzB_oZu32fhQQUONnhG5QqN3Qeudu7vAR8A_1wYE4AcfCYfhayi3VyJcEfAEFdDiCxog"
         )
         public_key = Key.from_paserk("k4.public.Hrnbu7wEfAP9cGBOAHHwmH4Wsot1ciXBHwBBXQ4gsaI")
 
-        assert symmetric_key.to_paserk_id() == "k4.lid._D6kgTzxgiPGk35gMj9bukgj4En2H94u22wVX9zaoh05"
+        assert symmetric_key.to_paserk_id() == "k4.lid.iVtYQDjr5gEijCSjJC3fQaJm7nCeQSeaty0Jixy8dbsk"
         assert private_key.to_paserk_id() == "k4.sid.9gZFsAQuXhu9lif2pV3rCDjOewsMF4qb4RHGhc0zUklt"
         assert public_key.to_paserk_id() == "k4.pid.yh4-bJYjOYAG6CWy0zsfPmpKylxS7uAWrxqVmBN2KAiJ"
 
     def test_sample_paserk_key_wrapping_local(self):
-        raw_key = Key.new(version=4, purpose="local", key=b"our-secret")
+        raw_key = Key.new(version=4, purpose="local", key=token_bytes(32))
         wrapping_key = token_bytes(32)
         wpk = raw_key.to_paserk(wrapping_key=wrapping_key)
-
-        # assert wpk == "k4.local-wrap.pie.TNKEwC4K1xBcgJ_GiwWAoRlQFE33HJO3oN9DHEZ05pieSCd-W7bgAL64VG9TZ_pBkuNBFHNrfOGHtnfnhYGdbz5-x3CxShhPJxg"
 
         unwrapped_key = Key.from_paserk(wpk, wrapping_key=wrapping_key)
         token = pyseto.encode(
@@ -258,10 +256,8 @@ class TestSample:
         assert decoded.payload == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
 
     def test_sample_paserk_password_local(self):
-        raw_key = Key.new(version=4, purpose="local", key=b"our-secret")
+        raw_key = Key.new(version=4, purpose="local", key=token_bytes(32))
         wpk = raw_key.to_paserk(password="our-secret")
-
-        # assert wpk == "k4.local-pw.HrCs9Pu-2LB0l7jkHB-x2gAAAAAA8AAAAAAAAgAAAAGttW0IHZjQCHJdg-Vc3tqO_GSLR4vzLl-yrKk2I-l8YHj6jWpC0lQB2Z7uzTtVyV1rd_EZQPzHdw5VOtyucP0FkCU"
 
         unwrapped_key = Key.from_paserk(wpk, password="our-secret")
         token = pyseto.encode(
@@ -289,7 +285,7 @@ class TestSample:
         assert decoded.payload == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
 
     def test_sample_paserk_seal(self):
-        raw_key = Key.new(version=4, purpose="local", key=b"our-secret")
+        raw_key = Key.new(version=4, purpose="local", key=token_bytes(32))
         token = pyseto.encode(
             raw_key,
             b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}',
@@ -426,7 +422,7 @@ class TestSample:
         assert decoded.purpose == "public"
 
     def test_sample_rtd_v4_local(self):
-        key = Key.new(version=4, purpose="local", key=b"our-secret")
+        key = Key.new(version=4, purpose="local", key=token_bytes(32))
         token = pyseto.encode(
             key,
             payload=b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}',
@@ -461,7 +457,7 @@ class TestSample:
         assert decoded.purpose == "public"
 
     def test_sample_rtd_v3_local(self):
-        key = Key.new(version=3, purpose="local", key=b"our-secret")
+        key = Key.new(version=3, purpose="local", key=token_bytes(32))
         token = pyseto.encode(
             key,
             payload=b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}',
@@ -528,7 +524,7 @@ class TestSample:
         assert decoded.purpose == "public"
 
     def test_sample_rtd_v1_local(self):
-        key = Key.new(version=1, purpose="local", key=b"our-secret")
+        key = Key.new(version=1, purpose="local", key=token_bytes(32))
         token = pyseto.encode(
             key,
             payload=b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}',

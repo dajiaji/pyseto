@@ -162,11 +162,16 @@ assert (
 
 `v4.local` is one of current PASETO versions to be used for symmetric authenticated encryption.
 
+A `local` key MUST be exactly 32 bytes long, as the PASETO specification requires.
+Generate it with a cryptographically secure random number generator such as `secrets.token_bytes(32)`.
+Do not use a password or any other human-chosen string as the key.
+
 ```py
 import pyseto
 from pyseto import Key
+from secrets import token_bytes
 
-key = Key.new(version=4, purpose="local", key=b"our-secret")
+key = Key.new(version=4, purpose="local", key=token_bytes(32))
 token = pyseto.encode(
     key, b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
 )
@@ -185,7 +190,6 @@ assert (
 the same algorithms as `v3.local` and `v4.local`, while `v5.public` and `v6.public` sign tokens with ML-DSA-87
 and ML-DSA-44 (FIPS 204) respectively. They are used in the same way as the other versions, with the following differences:
 
-- A `local` key MUST be exactly 32 bytes long.
 - A `public` token is far larger than those of the other versions: an ML-DSA-44 signature is 2,420 bytes long
   and an ML-DSA-87 signature is 4,627 bytes long.
 - A token is parsed strictly. For example, a token with an empty footer or `=` padding is rejected.
@@ -316,7 +320,7 @@ import pyseto
 from pyseto import Key
 
 # pyseto.Key can be generated from PASERK.
-symmetric_key = Key.new(version=4, purpose="local", key=b"our-secret")
+symmetric_key = Key.from_paserk("k4.local.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8")
 private_key = Key.from_paserk(
     "k4.secret.tMv7Q99M4hByfZU-SnEzB_oZu32fhQQUONnhG5QqN3Qeudu7vAR8A_1wYE4AcfCYfhayi3VyJcEfAEFdDiCxog"
 )
@@ -334,7 +338,10 @@ assert (
 )
 
 # PASERK can be derived from pyseto.Key.
-assert symmetric_key.to_paserk() == "k4.local.b3VyLXNlY3JldA"
+assert (
+    symmetric_key.to_paserk()
+    == "k4.local.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8"
+)
 assert (
     private_key.to_paserk()
     == "k4.secret.tMv7Q99M4hByfZU-SnEzB_oZu32fhQQUONnhG5QqN3Qeudu7vAR8A_1wYE4AcfCYfhayi3VyJcEfAEFdDiCxog"
@@ -351,7 +358,7 @@ import pyseto
 from pyseto import Key
 
 # pyseto.Key can be generated from PASERK.
-symmetric_key = Key.new(version=4, purpose="local", key=b"our-secret")
+symmetric_key = Key.from_paserk("k4.local.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8")
 private_key = Key.from_paserk(
     "k4.secret.tMv7Q99M4hByfZU-SnEzB_oZu32fhQQUONnhG5QqN3Qeudu7vAR8A_1wYE4AcfCYfhayi3VyJcEfAEFdDiCxog"
 )
@@ -360,7 +367,7 @@ public_key = Key.from_paserk("k4.public.Hrnbu7wEfAP9cGBOAHHwmH4Wsot1ciXBHwBBXQ4g
 # PASERK ID can be derived from pyseto.Key.
 assert (
     symmetric_key.to_paserk_id()
-    == "k4.lid._D6kgTzxgiPGk35gMj9bukgj4En2H94u22wVX9zaoh05"
+    == "k4.lid.iVtYQDjr5gEijCSjJC3fQaJm7nCeQSeaty0Jixy8dbsk"
 )
 assert (
     private_key.to_paserk()
@@ -381,8 +388,9 @@ In case of `local-wrap.pie`:
 ```py
 import pyseto
 from pyseto import Key
+from secrets import token_bytes
 
-raw_key = Key.new(version=4, purpose="local", key=b"our-secret")
+raw_key = Key.new(version=4, purpose="local", key=token_bytes(32))
 wrapping_key = token_bytes(32)
 wpk = raw_key.to_paserk(wrapping_key=wrapping_key)
 token = pyseto.encode(
@@ -392,7 +400,6 @@ token = pyseto.encode(
 unwrapped_key = Key.from_paserk(wpk, wrapping_key=wrapping_key)
 decoded = pyseto.decode(unwrapped_key, token)
 
-# assert wpk == "k4.local-wrap.pie.TNKEwC4K1xBcgJ_GiwWAoRlQFE33HJO3oN9DHEZ05pieSCd-W7bgAL64VG9TZ_pBkuNBFHNrfOGHtnfnhYGdbz5-x3CxShhPJxg"
 assert (
     decoded.payload
     == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
@@ -436,8 +443,9 @@ In case of `local-pw`:
 ```py
 import pyseto
 from pyseto import Key
+from secrets import token_bytes
 
-raw_key = Key.new(version=4, purpose="local", key=b"our-secret")
+raw_key = Key.new(version=4, purpose="local", key=token_bytes(32))
 token = pyseto.encode(
     raw_key, b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
 )
@@ -446,7 +454,6 @@ wpk = raw_key.to_paserk(password="our-secret")
 unwrapped_key = Key.from_paserk(wpk, password="our-secret")
 decoded = pyseto.decode(unwrapped_key, token)
 
-# assert wpk == "k4.local-pw.HrCs9Pu-2LB0l7jkHB-x2gAAAAAA8AAAAAAAAgAAAAGttW0IHZjQCHJdg-Vc3tqO_GSLR4vzLl-yrKk2I-l8YHj6jWpC0lQB2Z7uzTtVyV1rd_EZQPzHdw5VOtyucP0FkCU"
 assert (
     decoded.payload
     == b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}'
@@ -488,11 +495,12 @@ X25519 for `v2`/`v4` and P-384 for `v3`) and unsealed with the corresponding sec
 ```py
 import pyseto
 from pyseto import Key
+from secrets import token_bytes
 
 private_key_pem = b"-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VuBCIEIFAF7jSCZHFgWvC8hUkXr55Az6Pot2g4zOAUxck0/6x8\n-----END PRIVATE KEY-----"
 public_key_pem = b"-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VuAyEAFv8IXsICYj0paznDK/99GyCsFOIGnfY87ayyNSIvSB4=\n-----END PUBLIC KEY-----"
 
-raw_key = Key.new(version=4, purpose="local", key=b"our-secret")
+raw_key = Key.new(version=4, purpose="local", key=token_bytes(32))
 token = pyseto.encode(
     raw_key,
     b'{"data": "this is a signed message", "exp": "2022-01-01T00:00:00+00:00"}',

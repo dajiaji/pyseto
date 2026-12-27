@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 
 from ..exceptions import DecryptError, SignError, VerifyError
 from ..key_sodium import SodiumKey
-from ..utils import base64url_encode, pae
+from ..utils import base64url_encode, check_local_key_length, pae
 
 
 class V4Local(SodiumKey):
@@ -23,9 +23,8 @@ class V4Local(SodiumKey):
     _TYPE = "local"
 
     def __init__(self, key: str | bytes):
-        super().__init__(key)
-        if len(self._key) > 64:
-            raise ValueError("key length must be up to 64 bytes.")
+        super().__init__(key if isinstance(key, bytes) else key.encode("utf-8"))
+        check_local_key_length(self._VERSION, self._key, max_length=64)
         return
 
     def to_paserk_id(self) -> str:

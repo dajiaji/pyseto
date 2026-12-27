@@ -24,7 +24,7 @@ class V2Local(SodiumKey):
     _TYPE = "local"
 
     def __init__(self, key: str | bytes):
-        super().__init__(key)
+        super().__init__(key if isinstance(key, bytes) else key.encode("utf-8"))
         if len(self._key) != 32:
             raise ValueError("key must be 32 bytes long.")
         return

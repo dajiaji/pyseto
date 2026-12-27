@@ -58,6 +58,18 @@ class TestV2Local:
             pytest.fail("V2Local._encode_pie() should fail.")
         assert "Failed to encrypt." in str(err.value)
 
+    def test_v2_local_new_with_str(self):
+        k = V2Local("é" * 16)
+        assert k.to_paserk() == Key.new(2, "local", ("é" * 16).encode("utf-8")).to_paserk()
+        token = k.encrypt(b"Hello world!")
+        assert pyseto.decode(Key.new(2, "local", "é" * 16), token).payload == b"Hello world!"
+
+    def test_v2_local_new_with_str_of_invalid_byte_length(self):
+        with pytest.raises(ValueError) as err:
+            V2Local("é" * 32)
+            pytest.fail("V2Local() should fail.")
+        assert "key must be 32 bytes long." in str(err.value)
+
     def test_v2_local_decrypt_via_decode_with_wrong_key(self):
         k1 = Key.new(2, "local", token_bytes(32))
         k2 = Key.new(2, "local", token_bytes(32))

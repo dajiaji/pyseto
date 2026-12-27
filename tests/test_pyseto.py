@@ -1,6 +1,7 @@
 import json
 import time
 from datetime import datetime, timedelta, timezone
+from secrets import token_bytes
 
 import freezegun
 import pytest
@@ -315,7 +316,7 @@ class TestPyseto:
         assert "aud verification failed." in str(err.value)
 
     def test_decode_non_object_payload_with_aud(self):
-        key = Key.new(version=4, purpose="local", key=b"our-secret")
+        key = Key.new(version=4, purpose="local", key=token_bytes(32))
         token = pyseto.encode(key, '["not-a-claims-object"]')
 
         with pytest.raises(VerifyError) as err:
